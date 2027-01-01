@@ -627,6 +627,12 @@ function handleTelegramUpdate_(update) {
     return;
   }
 
+  // Nhắn đúng 1 chữ "all" -> trả về danh sách task tồn đọng dạng text (không nút hành động)
+  if (text.toLowerCase() === 'all') {
+    sendPlainAllTasks_(chatId);
+    return;
+  }
+
   // Văn bản thường -> Parse và lưu nhắc nhở mới
   const parsed = parseReminderText_(text, new Date());
   const created = insertReminder_({
@@ -675,6 +681,42 @@ function handleTelegramReply_(chatId, replyText, originalMsgText) {
   return true;
 }
 
+function sendPlainAllTasks_(chatId) {
+  const today = formatDateYMD_(new Date());
+  const rows = readAllRows_().filter(function (r) { return r.status !== 'done'; });
+
+  if (!rows.length) {
+    sendTelegramMessage_(chatId, '✨ Hiện không có task nào tồn đọng!');
+    return;
+  }
+
+  rows.sort(function (a, b) { return a.dueDate.localeCompare(b.dueDate); });
+
+  const header = '📋 *Danh sách task tồn đọng (' + rows.length + ' việc):*\n\n';
+  const lines = rows.map(function (item, idx) {
+    const tag = item.dueDate < today
+      ? '🚨 Quá hạn'
+      : (item.dueDate === today ? '⏰ Hôm nay' : '📅 Sắp tới');
+    return (idx + 1) + '. ' + tag + ' • `#' + item.id + '` • *' + formatDisplayDate_(item.dueDate) + '*\n' +
+      '   ' + escapeMarkdown_(item.content);
+  });
+
+  // Chia nhỏ tin nhắn nếu vượt quá giới hạn 4096 ký tự của Telegram
+  let buffer = header;
+  for (let i = 0; i < lines.length; i++) {
+    const entry = lines[i] + '\n\n';
+    if (buffer.length + entry.length > 3500) {
+      sendTelegramMessage_(chatId, buffer.trim(), { parse_mode: 'Markdown' });
+      buffer = entry;
+    } else {
+      buffer += entry;
+    }
+  }
+  if (buffer.trim()) {
+    sendTelegramMessage_(chatId, buffer.trim(), { parse_mode: 'Markdown' });
+  }
+}
+
 function handleTelegramCommand_(chatId, rawText) {
   const parts = rawText.split(/\s+/);
   const cmd = parts[0].split('@')[0].toLowerCase();
@@ -692,7 +734,8 @@ function handleTelegramCommand_(chatId, rawText) {
       '/homnay — Việc đến hạn hôm nay & quá hạn\n' +
       '/saptoi — Việc sắp tới trong 7 ngày\n' +
       '/quahan — Việc đã quá hạn\n' +
-      '/tatca — Tất cả việc chưa xong\n' +
+      '/tatca — Tất cả việc chưa xong (kèm nút)\n' +
+      '`all` — Danh sách việc tồn đọng (chỉ văn bản)\n' +
       '/xong `<mã>` — Đánh dấu hoàn thành\n' +
       '/xoa `<mã>` — Xóa nhắc nhở\n\n' +
       '⏰ Bot tự động nhắc lúc *08:00, 12:00, 17:00* cho tới khi bạn bấm *✅ Đã xong* hoặc reply *"xong"*.';
