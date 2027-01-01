@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nhắc Nhở Cá Nhân</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- Màn hình khóa bảo mật -->
+  <main id="lockScreen" class="lock-screen">
+    <section class="lock-card">
+      <div class="lock-badge">🔒 KHU VỰC RIÊNG TƯ</div>
+      <h1>Nhắc Nhở Cá Nhân</h1>
+      <p class="lock-desc">Nhập mã khóa bảo mật để xem và quản lý danh sách nhắc nhở của bạn.</p>
+
+      <form id="unlockForm" class="lock-form" autocomplete="off">
+        <div class="input-group">
+          <input
+            id="accessKeyInput"
+            type="password"
+            placeholder="Nhập mã khóa (Access Key)..."
+            required
+            autofocus
+          />
+          <button type="button" id="toggleKeyBtn" class="btn-icon" title="Hiện/Ẩn mã khóa">👁</button>
+        </div>
+        <button type="submit" id="unlockBtn" class="btn btn-primary btn-full">Mở khóa</button>
+        <p id="lockError" class="error-text" hidden></p>
+      </form>
+    </section>
+  </main>
+
+  <!-- Giao diện chính -->
+  <div id="appShell" class="app-shell" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <div>
+            <h1>Nhắc Nhở Cá Nhân</h1>
+            <small id="todayLabel">Đang đồng bộ...</small>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button id="refreshBtn" class="btn btn-ghost" title="Tải lại dữ liệu">↻ Làm mới</button>
+          <button id="addBtn" class="btn btn-primary">+ Thêm mới</button>
+          <button id="lockBtn" class="btn btn-danger-ghost" title="Khóa phiên làm việc">🔒 Khóa</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Thẻ thống kê -->
+      <section class="stats-grid">
+        <button class="stat-card stat-overdue" data-filter="overdue">
+          <span class="stat-label">Quá hạn</span>
+          <strong id="statOverdue" class="stat-value">0</strong>
+        </button>
+        <button class="stat-card stat-today" data-filter="today">
+          <span class="stat-label">Hôm nay</span>
+          <strong id="statToday" class="stat-value">0</strong>
+        </button>
+        <button class="stat-card stat-upcoming" data-filter="upcoming">
+          <span class="stat-label">Sắp tới</span>
+          <strong id="statUpcoming" class="stat-value">0</strong>
+        </button>
+        <button class="stat-card stat-done" data-filter="done">
+          <span class="stat-label">Đã xong</span>
+          <strong id="statDone" class="stat-value">0</strong>
+        </button>
+      </section>
+
+      <!-- Thanh lọc & tìm kiếm -->
+      <section class="toolbar">
+        <div class="tabs" id="statusTabs">
+          <button class="tab active" data-filter="pending">Cần làm</button>
+          <button class="tab" data-filter="overdue">Quá hạn</button>
+          <button class="tab" data-filter="today">Hôm nay</button>
+          <button class="tab" data-filter="upcoming">Sắp tới</button>
+          <button class="tab" data-filter="done">Đã xong</button>
+          <button class="tab" data-filter="all">Tất cả</button>
+        </div>
+
+        <div class="filters-right">
+          <select id="categoryFilter" class="select-input">
+            <option value="">Tất cả nhóm</option>
+            <option value="Cho mượn / Nợ">Cho mượn / Nợ</option>
+            <option value="Công việc">Công việc</option>
+            <option value="Hóa đơn">Hóa đơn</option>
+            <option value="Cá nhân">Cá nhân</option>
+          </select>
+          <input
+            id="searchInput"
+            type="search"
+            class="search-input"
+            placeholder="Tìm nội dung hoặc mã #R..."
+          />
+        </div>
+      </section>
+
+      <!-- Danh sách nhắc nhở -->
+      <section id="reminderList" class="reminder-list"></section>
+      <div id="emptyState" class="empty-state" hidden>
+        <p>Không có nhắc nhở nào trong mục này.</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal Thêm / Sửa -->
+  <div id="modalBackdrop" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h2 id="modalTitle">Thêm nhắc nhở mới</h2>
+        <button id="closeModalBtn" class="btn-icon" aria-label="Đóng">✕</button>
+      </div>
+      <form id="reminderForm" class="modal-body">
+        <input type="hidden" id="editId" />
+
+        <label class="field">
+          <span>Nội dung nhắc nhở *</span>
+          <textarea
+            id="contentInput"
+            rows="3"
+            placeholder="VD: Cho Tuấn mượn sổ thứ 5 tuần sau trả"
+            required
+          ></textarea>
+          <small class="hint">Mẹo: Có thể bỏ trống ngày bên dưới, hệ thống tự tính ngày từ câu chữ tiếng Việt.</small>
+        </label>
+
+        <div class="field-row">
+          <label class="field">
+            <span>Ngày đến hạn</span>
+            <input id="dueDateInput" type="date" />
+          </label>
+
+          <label class="field">
+            <span>Nhóm</span>
+            <select id="categoryInput">
+              <option value="">Tự nhận diện</option>
+              <option value="Cho mượn / Nợ">Cho mượn / Nợ</option>
+              <option value="Công việc">Công việc</option>
+              <option value="Hóa đơn">Hóa đơn</option>
+              <option value="Cá nhân">Cá nhân</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Ghi chú thêm</span>
+          <input id="noteInput" type="text" placeholder="Tùy chọn..." />
+        </label>
+
+        <div class="modal-footer">
+          <button type="button" id="cancelModalBtn" class="btn btn-ghost">Hủy</button>
+          <button type="submit" id="saveBtn" class="btn btn-primary">Lưu nhắc nhở</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
